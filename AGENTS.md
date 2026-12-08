@@ -14,7 +14,7 @@ This repository contains the Bus or Bust daily VTA cancellation guessing game. T
 - `src/db.ts` — D1 queries and writes for guesses, players, guild settings, daily totals, and leaderboards.
 - `src/discord/` — Discord API, commands, embeds, OAuth, and linked-role integration.
 - `migrations/` — ordered D1 schema migrations. Add a new migration for schema changes; do not rewrite an applied migration.
-- `web/src/pages/` — Astro pages; `web/src/lib/api.ts` calls the backend; `web/src/styles/global.css` holds the web presentation.
+- `web/src/pages/` — Astro pages; `web/src/lib/api.ts` calls the backend at `busorbust.quacksire.workers.dev`; `web/src/styles/global.css` holds the web presentation. The site is hosted at `https://transitrid.ing/busorbust/`.
 - `cloudflare.config.ts` and `web/cloudflare.config.ts` — backend and web Worker configuration.
 - `PRODUCT.md` and `DESIGN.md` — product intent and visual direction.
 
@@ -41,7 +41,7 @@ At 9:00 a.m. Pacific, finalization reads the previous service day's count, saves
 
 Use Node.js and the Cloudflare `cf` CLI. Install root dependencies with `npm ci`; run the backend with `npm run dev`. For the web app, run `npm --prefix web ci` and `npm run web:dev`.
 
-Copy `.dev.vars.example` to `.dev.vars` for local backend secrets. Both `.dev.vars` and `.env` files containing local values are ignored by Git. The backend declares `GTFS_API_KEY`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_CLIENT_SECRET`, and `ADMIN_TOKEN` with `bindings.secret()` in `cloudflare.config.ts`. Set production values as Worker secrets in Cloudflare; never put values in source, examples, `PUBLIC_` variables, or commits. The web app's `PUBLIC_API_URL` is a public URL, not a secret.
+Copy `.dev.vars.example` to `.dev.vars` for local backend secrets. Both `.dev.vars` and `.env` files containing local values are ignored by Git. The backend declares `GTFS_API_KEY`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_CLIENT_SECRET`, and `ADMIN_TOKEN` with `bindings.secret()` in `cloudflare.config.ts`. Set production values as Worker secrets in Cloudflare; never put values in source, examples, `PUBLIC_` variables, or commits. The web app's `PUBLIC_API_URL` remains the public backend Worker URL, not a secret. `WEB_ORIGIN` is the frontend origin used for CORS; `WEB_BASE_URL` is the frontend path used for OAuth return links.
 
 ## Change and deploy workflow
 
@@ -49,5 +49,5 @@ Copy `.dev.vars.example` to `.dev.vars` for local backend secrets. Both `.dev.va
 - Keep Pacific-time calculations centralized in `src/time.ts`; avoid hard-coded UTC offsets because daylight saving time changes.
 - For schema edits, add a numbered SQL migration under `migrations/` and apply it to the intended D1 environment before relying on the new columns.
 - Run `npm run typecheck` for backend TypeScript changes and `npm run web:build` for web changes when verification is requested.
-- `npm run deploy` deploys the backend Worker. The web Worker has its own config in `web/`; deploy it from that directory after setting the public API origin.
+- `cf deploy` from the repository root deploys the backend Worker. From `web/`, build the Astro app and run `cf deploy ./dist`; its route and `/busorbust` asset base path are declared in `web/cloudflare.config.ts`.
 - Before staging or publishing, check `git status` and confirm `.dev.vars`, `.env`, Cloudflare state, and generated build output remain untracked.

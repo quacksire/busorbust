@@ -33,11 +33,11 @@ cp web/.env.example web/.env
 npm run web:dev
 ```
 
-The web app's `PUBLIC_API_URL` is a public API origin, not a credential. Do not put secrets in `web/.env` or any `PUBLIC_` variable.
+The web app is served at `https://transitrid.ing/busorbust/`; its `PUBLIC_API_URL` continues to point to the backend Worker at `https://busorbust.quacksire.workers.dev`. That public API origin is not a credential. Do not put secrets in `web/.env` or any `PUBLIC_` variable.
 
 ## Secrets
 
-Never commit `.dev.vars`, `.env` files containing credentials, API keys, bot tokens, or admin tokens. These local files are ignored by Git. The checked-in `.dev.vars.example` contains variable names only.
+Never commit `.dev.vars`, `.env` files containing credentials, API keys, bot tokens, or admin tokens. These local files are ignored by Git. The checked-in `.dev.vars.example` leaves secret values blank and includes local development URLs.
 
 For local backend development, provide these values in the ignored root `.dev.vars` file:
 
@@ -62,4 +62,4 @@ npm run web:build    # build web app
 npm run web:preview  # preview web build
 ```
 
-Deploy the web Worker from `web/` with its Cloudflare CLI deployment command after configuring the intended public API origin.
+Deploy the web Worker from `web/` with `cf deploy ./dist`. Its Worker route and asset base path are configured in `web/cloudflare.config.ts`. Deploy the backend from the repository root with `cf deploy` when backend configuration or code changes.

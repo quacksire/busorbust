@@ -18,6 +18,7 @@ import { verifyDiscordRequest } from "./discord/verify.ts";
 import {
 	beginWebAuth,
 	completeWebAuth,
+	configuredWebBaseUrl,
 	handleWebAuthLogout,
 	handleWebAuthMe,
 	handleGuestLogin,
@@ -188,7 +189,7 @@ export async function handleHttp(
 		return new Response(null, {
 			status: 302,
 			headers: {
-				Location: `${env.WEB_ORIGIN || "https://busorbust-web.quacksire.workers.dev"}/linked`,
+				Location: `${configuredWebBaseUrl(env)}/linked`,
 				"Cache-Control": "no-store",
 			},
 		});

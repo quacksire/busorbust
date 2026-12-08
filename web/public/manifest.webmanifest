@@ -1,22 +1,22 @@
 {
-	"id": "/",
+	"id": "/busorbust/",
 	"name": "Bus or Bust",
 	"short_name": "Bus or Bust",
 	"description": "Guess how many VTA trips get canceled today.",
-	"start_url": "/",
-	"scope": "/",
+	"start_url": "/busorbust/",
+	"scope": "/busorbust/",
 	"display": "standalone",
 	"background_color": "#123b70",
 	"theme_color": "#123b70",
 	"icons": [
 		{
-			"src": "/icon-192.png",
+			"src": "/busorbust/icon-192.png",
 			"sizes": "192x192",
 			"type": "image/png",
 			"purpose": "any"
 		},
 		{
-			"src": "/icon-512.png",
+			"src": "/busorbust/icon-512.png",
 			"sizes": "512x512",
 			"type": "image/png",
 			"purpose": "any"

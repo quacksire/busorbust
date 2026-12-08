@@ -16,7 +16,11 @@ export type WebUser = {
 };
 
 function configuredWebOrigin(env: Env): string {
-	return env.WEB_ORIGIN || "https://busorbust-web.quacksire.workers.dev";
+	return env.WEB_ORIGIN || "https://transitrid.ing";
+}
+
+export function configuredWebBaseUrl(env: Env): string {
+	return env.WEB_BASE_URL || `${configuredWebOrigin(env)}/busorbust`;
 }
 
 function corsHeaders(request: Request, env: Env): Headers {
@@ -186,7 +190,7 @@ export async function completeWebAuth(
 		exp: now + SESSION_TTL,
 	});
 	const headers = new Headers({
-		Location: configuredWebOrigin(env),
+		Location: configuredWebBaseUrl(env),
 		"Cache-Control": "no-store",
 	});
 	headers.append("Set-Cookie", clearState);
