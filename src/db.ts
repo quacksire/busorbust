@@ -23,6 +23,88 @@ export type GuildSettings = {
 	agency: string;
 };
 
+export type RiderStoryStatus = "new" | "reviewed" | "approved" | "archived";
+
+export type RiderStory = {
+	id: number;
+	story: string;
+	impact: string;
+	route: string | null;
+	happened_on: string | null;
+	permission_to_quote: number;
+	status: RiderStoryStatus;
+	submitted_at: string;
+};
+
+export async function insertRiderStory(
+	db: D1Database,
+	story: {
+		story: string;
+		impact: string;
+		route: string | null;
+		happenedOn: string | null;
+		permissionToQuote: boolean;
+	},
+): Promise<void> {
+	await db
+		.prepare(
+			`INSERT INTO rider_stories (story, impact, route, happened_on, permission_to_quote)
+			 VALUES (?, ?, ?, ?, ?)`,
+		)
+		.bind(
+			story.story,
+			story.impact,
+			story.route,
+			story.happenedOn,
+			story.permissionToQuote ? 1 : 0,
+		)
+		.run();
+}
+
+export async function listRiderStories(
+	db: D1Database,
+	status: RiderStoryStatus | "all" = "new",
+	limit = 100,
+): Promise<RiderStory[]> {
+	const boundedLimit = Math.min(200, Math.max(1, Math.floor(limit)));
+	const statement = status === "all"
+		? db.prepare(
+				`SELECT id, story, impact, route, happened_on, permission_to_quote, status, submitted_at
+				 FROM rider_stories ORDER BY submitted_at DESC LIMIT ?`,
+			)
+			.bind(boundedLimit)
+		: db.prepare(
+				`SELECT id, story, impact, route, happened_on, permission_to_quote, status, submitted_at
+				 FROM rider_stories WHERE status = ? ORDER BY submitted_at DESC LIMIT ?`,
+			)
+			.bind(status, boundedLimit);
+	const { results } = await statement.all<RiderStory>();
+	return results ?? [];
+}
+
+export async function updateRiderStoryStatus(
+	db: D1Database,
+	id: number,
+	status: RiderStoryStatus,
+): Promise<boolean> {
+	const result = await db
+		.prepare(`UPDATE rider_stories SET status = ? WHERE id = ?`)
+		.bind(status, id)
+		.run();
+	return result.meta.changes > 0;
+}
+
+export async function getRiderStoryQuotePermission(
+	db: D1Database,
+	id: number,
+): Promise<boolean | null> {
+	const row = await db
+		.prepare(`SELECT permission_to_quote FROM rider_stories WHERE id = ?`)
+		.bind(id)
+		.first<{ permission_to_quote: number }>();
+	return row ? row.permission_to_quote === 1 : null;
+}
+
 export async function getGuess(
 	db: D1Database,
 	opts: { serviceDate: string; agency: string; userId: string },

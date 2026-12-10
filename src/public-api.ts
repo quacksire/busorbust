@@ -7,6 +7,7 @@ import {
 	listRecentCancelTotals,
 	listGlobalLeaderboard,
 	insertGuess,
+	insertRiderStory,
 	upsertPlayerDisplayName,
 } from "./db.ts";
 import { fetchDiscordDisplayName } from "./discord/api.ts";
@@ -57,6 +58,76 @@ export async function handlePublicGuess(request: Request, env: Env): Promise<Res
 		await upsertPlayerDisplayName(env.HISTORY, userId, user.global_name || user.username);
 	}
 	return webAuthJson(request, env, { ok: true, guess });
+}
+
+const STORY_IMPACTS = new Set([
+	"missed-connection",
+	"work-or-school",
+	"appointment",
+	"long-wait",
+	"other",
+]);
+
+function validCalendarDate(value: string): boolean {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const date = new Date(`${value}T00:00:00.000Z`);
+	return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** Accept a private rider story for organizer review. */
+export async function handlePublicStory(
+	request: Request,
+	env: Env,
+): Promise<Response> {
+	let body: {
+		story?: unknown;
+		impact?: unknown;
+		route?: unknown;
+		happened_on?: unknown;
+		permission_to_quote?: unknown;
+		website?: unknown;
+	};
+	try {
+		body = await request.json();
+	} catch {
+		return webAuthJson(request, env, { error: "Send the form as JSON." }, 400);
+	}
+
+	// Quietly accept but discard common bot form fills.
+	if (typeof body.website === "string" && body.website.trim()) {
+		return webAuthJson(request, env, { ok: true }, 202);
+	}
+
+	const story = typeof body.story === "string" ? body.story.trim() : "";
+	const impact = typeof body.impact === "string" ? body.impact : "";
+	const route = typeof body.route === "string" ? body.route.trim() : "";
+	const happenedOn = typeof body.happened_on === "string" ? body.happened_on : "";
+	if (story.length < 20 || story.length > 2000) {
+		return webAuthJson(
+			request,
+			env,
+			{ error: "Tell us what happened in 20 to 2,000 characters." },
+			400,
+		);
+	}
+	if (!STORY_IMPACTS.has(impact)) {
+		return webAuthJson(request, env, { error: "Choose what the cancellation affected." }, 400);
+	}
+	if (route.length > 40) {
+		return webAuthJson(request, env, { error: "Route must be 40 characters or fewer." }, 400);
+	}
+	if (happenedOn && !validCalendarDate(happenedOn)) {
+		return webAuthJson(request, env, { error: "Enter a valid date." }, 400);
+	}
+
+	await insertRiderStory(env.HISTORY, {
+		story,
+		impact,
+		route: route || null,
+		happenedOn: happenedOn || null,
+		permissionToQuote: body.permission_to_quote === true,
+	});
+	return webAuthJson(request, env, { ok: true }, 201);
 }
 
 export async function handlePublicLeaderboard(env: Env): Promise<Response> {

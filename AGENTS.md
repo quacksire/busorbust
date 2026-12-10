@@ -7,6 +7,7 @@ This repository contains the Bus or Bust daily VTA cancellation guessing game. T
 - `src/index.ts` — Worker entry point, HTTP dispatch, and scheduled-job orchestration.
 - `src/http.ts` — public API, Discord OAuth, Discord interactions, and protected admin routes.
 - `src/public-api.ts` — guest/Discord player endpoints, live status, guesses, day results, and global leaderboard.
+- `migrations/0005_rider_stories.sql` and the story handlers in `src/public-api.ts` / `src/http.ts` — private rider story intake and admin review endpoints.
 - `src/gtfs.ts` and `src/gtfs-realtime.ts` — fetch and parse 511 trip updates.
 - `src/kv-cancels.ts` — per-trip KV keys, count snapshots, rebuild, and day-specific deletion.
 - `src/finalize.ts` — reveal, nearest-guess winners, XP awards, and post-reveal KV cleanup.
@@ -34,6 +35,7 @@ At 9:00 a.m. Pacific, finalization reads the previous service day's count, saves
 
 - **KV** holds live per-trip cancellation keys and short-lived count snapshots. KV is not the permanent results store.
 - **D1** holds guesses, player XP/streaks/display names, guild configuration, and finalized daily cancellation totals. The global leaderboard is derived from player XP in D1.
+- D1 `rider_stories` holds private rider-submitted stories. The public form does not ask for names or contact details; quoting permission is an explicit opt-in. Review submissions through the bearer-protected `/admin/stories` endpoint and change their status through `/admin/stories/status`.
 - After finalization, the scheduled job checks from 9:05 to 9:19 a.m. Pacific that the day's total exists in D1, then removes only that finalized service day's trip keys and final snapshot. A scheduled TTL expiration at noon Pacific is the safety net for live keys and snapshots. The next service day's keys are left alone.
 - The admin rebuild path clears the selected service day's keys and legacy undated keys before fetching the feed and rebuilding the count. Use it only when intentionally correcting the live count.
 

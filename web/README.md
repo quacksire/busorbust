@@ -23,7 +23,7 @@ cf deploy ./dist
 
 ## Code map
 
-- `src/pages/` contains the game page and Discord link confirmation page.
+- `src/pages/` contains the game page, rider story intake form, and Discord link confirmation page.
 - `src/lib/api.ts` handles calls to the backend API.
 - `src/styles/global.css` contains the app styles and animations.
 - `public/` contains PWA metadata and icons.

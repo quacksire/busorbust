@@ -35,6 +35,12 @@ npm run web:dev
 
 The web app is served at `https://transitrid.ing/busorbust/`; its `PUBLIC_API_URL` continues to point to the backend Worker at `https://busorbust.quacksire.workers.dev`. That public API origin is not a credential. Do not put secrets in `web/.env` or any `PUBLIC_` variable.
 
+## Rider stories
+
+The “Share your story” form stores submissions privately in the D1 `rider_stories` table. It collects the story, impact category, and optional route/date; it does not request a name or contact information. Submissions are not public. A submitter must opt in before organizers may quote a story anonymously, and organizers should review it first.
+
+Use the backend's protected `GET /admin/stories` endpoint to review new submissions. It requires `Authorization: Bearer $ADMIN_TOKEN`; add `?status=all` to include reviewed, approved, and archived stories. Update a story with `POST /admin/stories/status` and JSON such as `{"id": 12, "status": "reviewed"}`. Supported statuses are `new`, `reviewed`, `approved`, and `archived`.
+
 ## Secrets
 
 Never commit `.dev.vars`, `.env` files containing credentials, API keys, bot tokens, or admin tokens. These local files are ignored by Git. The checked-in `.dev.vars.example` leaves secret values blank and includes local development URLs.

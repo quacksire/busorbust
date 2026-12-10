@@ -69,9 +69,47 @@ import Base from "../layouts/Base.astro";
 				canceled trip. Help show how it affects riders.
 			</p>
 			<p class="cta">
-				<span class="action-mock">Share your story</span>
+				<button class="action-mock" type="button" data-story-toggle aria-expanded="false" aria-controls="story-form">Share your story</button>
 			</p>
-			<p class="action-note">Rider story collection is taking shape.</p>
+			<p class="action-note">Your story goes to the Bus or Bust organizers. It stays private unless you opt in to an anonymous quote.</p>
+			<form class="story-form" id="story-form" data-story-form hidden>
+				<div class="story-fields">
+					<label class="story-field story-field-wide" for="rider-story">
+						What happened?
+						<textarea id="rider-story" name="story" minlength="20" maxlength="2000" rows="5" required placeholder="Tell us what happened and how the cancellation affected your day."></textarea>
+					</label>
+					<label class="story-field" for="story-impact">
+						What did it affect?
+						<select id="story-impact" name="impact" required>
+							<option value="" disabled selected>Choose one</option>
+							<option value="missed-connection">A missed connection</option>
+							<option value="work-or-school">Getting to work or school</option>
+							<option value="appointment">An appointment</option>
+							<option value="long-wait">A longer wait</option>
+							<option value="other">Something else</option>
+						</select>
+					</label>
+					<label class="story-field" for="story-route">
+						Route (optional)
+						<input id="story-route" name="route" maxlength="40" autocomplete="off" placeholder="Route number or name" />
+					</label>
+					<label class="story-field" for="story-date">
+						When did it happen? (optional)
+						<input id="story-date" name="happened_on" type="date" />
+					</label>
+				</div>
+				<label class="story-consent">
+					<input name="permission_to_quote" type="checkbox" />
+					<span>I’m okay with Bus or Bust quoting this story publicly without my name.</span>
+				</label>
+				<label class="story-honeypot" aria-hidden="true">
+					Leave this field blank
+					<input name="website" tabindex="-1" autocomplete="off" />
+				</label>
+				<p class="story-privacy">Please don’t include your name, contact details, or other private information. Organizers review every story before it can be quoted.</p>
+				<button class="story-submit" type="submit">Send story</button>
+			</form>
+			<p class="story-status" data-story-status role="status" aria-live="polite"></p>
 		</section>
 
 		<section class="results" aria-labelledby="results-heading" data-reveal>
@@ -106,6 +144,7 @@ import Base from "../layouts/Base.astro";
 			signOutOfWeb,
 			startGuestSession,
 			submitGuess,
+			submitRiderStory,
 		} from "../lib/api";
 		import { formatDelta, relativeFromUnix } from "../lib/time";
 
@@ -202,6 +241,10 @@ import Base from "../layouts/Base.astro";
 		const guessForm = document.querySelector<HTMLFormElement>("[data-guess-form]");
 		const loginLink = document.querySelector<HTMLAnchorElement>("[data-discord-login]");
 		const logoutButton = document.querySelector<HTMLButtonElement>("[data-discord-logout]");
+		const storyToggle = document.querySelector<HTMLButtonElement>("[data-story-toggle]");
+		const storyForm = document.querySelector<HTMLFormElement>("[data-story-form]");
+		const storyStatus = document.querySelector<HTMLElement>("[data-story-status]");
+		const storySubmit = storyForm?.querySelector<HTMLButtonElement>("[type='submit']");
 		const accountLabel = document.querySelector<HTMLElement>("[data-account]");
 		const guestForm = document.querySelector<HTMLFormElement>("[data-guest-form]");
 		const guestSubmit = document.querySelector<HTMLButtonElement>("[data-guest-submit]");
@@ -250,6 +293,43 @@ import Base from "../layouts/Base.astro";
 			} finally { logoutButton.disabled = false; }
 		});
 		void refreshAccount();
+
+		storyToggle?.addEventListener("click", () => {
+			if (!storyForm) return;
+			const opening = storyForm.hidden;
+			storyForm.hidden = !opening;
+			storyToggle.setAttribute("aria-expanded", String(opening));
+			if (storyStatus) storyStatus.textContent = "";
+		});
+
+		storyForm?.addEventListener("submit", async (event) => {
+			event.preventDefault();
+			if (!storyStatus || !storySubmit) return;
+			const data = new FormData(storyForm);
+			storySubmit.disabled = true;
+			storyStatus.removeAttribute("data-state");
+			storyStatus.textContent = "Sending your story…";
+			try {
+				await submitRiderStory({
+					story: String(data.get("story") ?? ""),
+					impact: String(data.get("impact") ?? ""),
+					route: String(data.get("route") ?? ""),
+					happened_on: String(data.get("happened_on") ?? ""),
+					permission_to_quote: data.get("permission_to_quote") === "on",
+					website: String(data.get("website") ?? ""),
+				});
+				storyForm.reset();
+				storyForm.hidden = true;
+				storyToggle?.setAttribute("aria-expanded", "false");
+				if (storyToggle) storyToggle.hidden = true;
+				storyStatus.textContent = "Thanks for sharing. Your story is saved for organizer review.";
+				storyStatus.dataset.state = "success";
+			} catch (error) {
+				storyStatus.textContent = error instanceof Error ? error.message : "Could not send your story. Please try again.";
+			} finally {
+				storySubmit.disabled = false;
+			}
+		});
 
 		guestForm?.addEventListener("submit", async (event) => {
 			event.preventDefault();

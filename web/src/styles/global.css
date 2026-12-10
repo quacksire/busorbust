@@ -691,16 +691,137 @@ html.motion-ready [data-reveal].is-visible {
 	border-radius: 999px;
 	background: var(--gold);
 	color: var(--ink);
+	border: 0;
+	font: inherit;
+	font-size: 1.15rem;
 	font-weight: 800;
 	letter-spacing: 0.02em;
 	box-shadow: 0 8px 0 var(--gold-deep);
+	cursor: pointer;
 }
 
 .action-note {
 	margin-top: 0.9rem !important;
-	font-size: 0.85rem;
+	font-size: 0.95rem;
 	font-weight: 600;
 	color: var(--mute) !important;
+}
+
+.story-form {
+	max-width: 48rem;
+	margin: 1.5rem auto 0;
+	padding: clamp(1rem, 4vw, 1.6rem);
+	border: 1px solid rgb(245 197 24 / 42%);
+	border-radius: 1rem;
+	background: rgb(7 27 59 / 68%);
+	text-align: left;
+}
+
+.story-form[hidden],
+.story-honeypot {
+	display: none;
+}
+
+.story-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1rem;
+}
+
+.story-field {
+	display: grid;
+	align-content: start;
+	gap: 0.4rem;
+	color: var(--gold);
+	font-size: 0.86rem;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-align: left;
+}
+
+.story-field-wide {
+	grid-column: 1 / -1;
+}
+
+.story-field input,
+.story-field select,
+.story-field textarea {
+	width: 100%;
+	min-width: 0;
+	min-height: 2.8rem;
+	padding: 0.65rem 0.75rem;
+	border: 2px solid rgb(245 197 24 / 42%);
+	border-radius: 0.65rem;
+	background: rgb(0 0 0 / 35%);
+	color: var(--cream);
+	font-size: 16px;
+	font-weight: 600;
+	letter-spacing: normal;
+}
+
+.story-field textarea {
+	min-height: 8rem;
+	resize: vertical;
+}
+
+.story-field option {
+	background: var(--stage-deep);
+	color: var(--cream);
+}
+
+.story-consent {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.65rem;
+	margin-top: 1rem;
+	color: var(--cream);
+	font-size: 0.95rem;
+	text-align: left;
+}
+
+.story-consent input {
+	flex: 0 0 auto;
+	width: 1.1rem;
+	height: 1.1rem;
+	margin: 0.2rem 0 0;
+	accent-color: var(--gold);
+}
+
+.story-privacy {
+	margin: 0.85rem 0 1rem !important;
+	color: var(--mute) !important;
+	font-size: 0.88rem;
+	font-weight: 500 !important;
+	text-align: left;
+}
+
+.story-submit {
+	min-height: 3rem;
+	width: 100%;
+	border: 0;
+	border-radius: 999px;
+	background: var(--gold);
+	color: var(--ink);
+	font: inherit;
+	font-weight: 800;
+	box-shadow: 0 6px 0 var(--gold-deep);
+	cursor: pointer;
+}
+
+.story-submit:disabled {
+	opacity: 0.7;
+	cursor: wait;
+}
+
+.story-status {
+	min-height: 1.5em;
+	margin: 1rem auto 0 !important;
+	color: var(--cream) !important;
+	font-weight: 700 !important;
+}
+
+.story-status[data-state="success"] {
+	color: var(--gold) !important;
 }
 
 .results {
@@ -925,6 +1046,11 @@ html.motion-ready [data-reveal].is-visible {
 		box-shadow: 0 6px 0 var(--gold-deep);
 	}
 
+	.cta button:hover {
+		transform: translateY(2px);
+		box-shadow: 0 6px 0 var(--gold-deep);
+	}
+
 	.cta-secondary a:hover {
 		color: var(--spot);
 		transform: none;
@@ -990,14 +1116,26 @@ html.motion-ready [data-reveal].is-visible {
 	}
 
 	.cta a,
+	.cta button,
 	.web-guess button,
 	.day-chip {
 		transition-property: color, background-color, border-color, box-shadow;
 	}
 
 	.cta a:active,
+	.cta button:active,
 	.web-guess button:active:not(:disabled),
 	.day-chip:hover {
 		transform: none;
+	}
+}
+
+@media (max-width: 640px) {
+	.story-fields {
+		grid-template-columns: 1fr;
+	}
+
+	.story-field-wide {
+		grid-column: auto;
 	}
 }

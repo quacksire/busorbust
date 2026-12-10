@@ -1,5 +1,13 @@
 import { DEFAULT_AGENCY } from "./constants.ts";
-import { getCancelTotal, getPlayer, saveLinkedTokens } from "./db.ts";
+import {
+	getCancelTotal,
+	getPlayer,
+	getRiderStoryQuotePermission,
+	listRiderStories,
+	saveLinkedTokens,
+	updateRiderStoryStatus,
+	type RiderStoryStatus,
+} from "./db.ts";
 import { finalizeDay } from "./finalize.ts";
 import { rebuildCanceledTrips, scanCanceledTrips } from "./gtfs.ts";
 import { SLASH_COMMANDS } from "./discord/commands.ts";
@@ -32,6 +40,7 @@ import {
 	handlePublicGuess,
 	handlePublicLive,
 	handlePublicLeaderboard,
+	handlePublicStory,
 	publicOptions,
 } from "./public-api.ts";
 import {
@@ -64,7 +73,11 @@ export async function handleHttp(
 	const path = url.pathname.replace(/\/+$/, "") || "/";
 
 	if (request.method === "OPTIONS" && path.startsWith("/api/")) {
-		if (path.startsWith("/api/auth/") || path === "/api/guess") {
+		if (
+			path.startsWith("/api/auth/") ||
+			path === "/api/guess" ||
+			path === "/api/stories"
+		) {
 			return webAuthOptions(request, env);
 		}
 		return publicOptions();
@@ -96,6 +109,10 @@ export async function handleHttp(
 
 	if (request.method === "POST" && path === "/api/guess") {
 		return handlePublicGuess(request, env);
+	}
+
+	if (request.method === "POST" && path === "/api/stories") {
+		return handlePublicStory(request, env);
 	}
 
 	if (request.method === "GET" && path === "/api/days") {
@@ -222,6 +239,49 @@ export async function handleHttp(
 		});
 	}
 
+	if (request.method === "GET" && path === "/admin/stories") {
+		if (!authorizeAdmin(request, env)) return text("unauthorized", 401);
+		const status = url.searchParams.get("status") ?? "new";
+		const allowedStatuses = new Set(["new", "reviewed", "approved", "archived", "all"]);
+		if (!allowedStatuses.has(status)) {
+			return json({ error: "status must be new, reviewed, approved, archived, or all" }, 400);
+		}
+		const limit = Number(url.searchParams.get("limit") ?? 100);
+		if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+			return json({ error: "limit must be between 1 and 200" }, 400);
+		}
+		return json({
+			stories: await listRiderStories(env.HISTORY, status as RiderStoryStatus | "all", limit),
+		});
+	}
+
+	if (request.method === "POST" && path === "/admin/stories/status") {
+		if (!authorizeAdmin(request, env)) return text("unauthorized", 401);
+		let body: { id?: unknown; status?: unknown };
+		try {
+			body = await request.json();
+		} catch {
+			return json({ error: "Invalid JSON." }, 400);
+		}
+		const id = body.id;
+		const status = body.status;
+		if (!Number.isSafeInteger(id) || typeof id !== "number" || id < 1) {
+			return json({ error: "id must be a positive integer" }, 400);
+		}
+		if (!isRiderStoryStatus(status)) {
+			return json({ error: "status must be new, reviewed, approved, or archived" }, 400);
+		}
+		if (status === "approved") {
+			const canQuote = await getRiderStoryQuotePermission(env.HISTORY, id);
+			if (canQuote === null) return json({ error: "Story not found." }, 404);
+			if (!canQuote) {
+				return json({ error: "This story has not opted in to anonymous quotes." }, 409);
+			}
+		}
+		const updated = await updateRiderStoryStatus(env.HISTORY, id, status);
+		return updated ? json({ ok: true }) : json({ error: "Story not found." }, 404);
+	}
+
 	if (request.method === "POST" && path === "/admin/scan") {
 		if (!authorizeAdmin(request, env)) return text("unauthorized", 401);
 		const agency = agencyOf(url);
@@ -289,4 +349,8 @@ function authorizeAdmin(request: Request, env: Env): boolean {
 	const header = request.headers.get("Authorization") ?? "";
 	const expected = `Bearer ${env.ADMIN_TOKEN}`;
 	return header === expected;
+}
+
+function isRiderStoryStatus(value: unknown): value is RiderStoryStatus {
+	return value === "new" || value === "reviewed" || value === "approved" || value === "archived";
 }

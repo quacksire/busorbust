@@ -127,4 +127,26 @@ export async function submitGuess(guess: number): Promise<void> {
 	}
 }
 
+export type RiderStoryInput = {
+	story: string;
+	impact: string;
+	route?: string;
+	happened_on?: string;
+	permission_to_quote: boolean;
+	website: string;
+};
+
+export async function submitRiderStory(story: RiderStoryInput): Promise<void> {
+	const res = await fetch(`${API}/api/stories`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		credentials: "include",
+		body: JSON.stringify(story),
+	});
+	if (!res.ok) {
+		const body = (await res.json().catch(() => ({}))) as { error?: string };
+		throw new Error(body.error || `Could not send your story (${res.status}).`);
+	}
+}
+
 export { API };
