@@ -74,6 +74,33 @@ function validCalendarDate(value: string): boolean {
 	return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+async function verifyStoryTurnstile(
+	token: string,
+	env: Env,
+): Promise<"valid" | "invalid" | "unavailable"> {
+	if (!env.TURNSTILE_SECRET) return "unavailable";
+	try {
+		const expectedHostname = new URL(env.WEB_ORIGIN || "https://transitrid.ing").hostname;
+		const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: token }),
+			signal: AbortSignal.timeout(5_000),
+		});
+		if (!response.ok) return "unavailable";
+		const result = await response.json() as {
+			success?: boolean;
+			hostname?: string;
+			action?: string;
+		};
+		return result.success === true && result.hostname === expectedHostname && result.action === "rider_story"
+			? "valid"
+			: "invalid";
+	} catch {
+		return "unavailable";
+	}
+}
+
 /** Accept a private rider story for organizer review. */
 export async function handlePublicStory(
 	request: Request,
@@ -86,6 +113,7 @@ export async function handlePublicStory(
 		happened_on?: unknown;
 		permission_to_quote?: unknown;
 		website?: unknown;
+		turnstile_token?: unknown;
 	};
 	try {
 		body = await request.json();
@@ -118,6 +146,19 @@ export async function handlePublicStory(
 	}
 	if (happenedOn && !validCalendarDate(happenedOn)) {
 		return webAuthJson(request, env, { error: "Enter a valid date." }, 400);
+	}
+	const turnstileToken = typeof body.turnstile_token === "string"
+		? body.turnstile_token.trim()
+		: "";
+	if (!turnstileToken || turnstileToken.length > 2048) {
+		return webAuthJson(request, env, { error: "Please retry the security check and submit again." }, 400);
+	}
+	const turnstile = await verifyStoryTurnstile(turnstileToken, env);
+	if (turnstile === "unavailable") {
+		return webAuthJson(request, env, { error: "Story submissions are temporarily unavailable. Please try again shortly." }, 503);
+	}
+	if (turnstile !== "valid") {
+		return webAuthJson(request, env, { error: "The security check could not verify this submission. Please try again." }, 403);
 	}
 
 	await insertRiderStory(env.HISTORY, {

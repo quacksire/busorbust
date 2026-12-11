@@ -134,6 +134,7 @@ export type RiderStoryInput = {
 	happened_on?: string;
 	permission_to_quote: boolean;
 	website: string;
+	turnstile_token: string;
 };
 
 export async function submitRiderStory(story: RiderStoryInput): Promise<void> {

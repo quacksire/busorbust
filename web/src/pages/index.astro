@@ -3,7 +3,7 @@ import Base from "../layouts/Base.astro";
 
 ---
 
-<Base>
+<Base turnstile>
 	<main class="shell">
 		<h1 class="brand">Bus or Bust</h1>
 		<p class="tagline">
@@ -106,10 +106,16 @@ import Base from "../layouts/Base.astro";
 					Leave this field blank
 					<input name="website" tabindex="-1" autocomplete="off" />
 				</label>
-				<p class="story-privacy">Please don’t include your name, contact details, or other private information. Organizers review every story before it can be quoted.</p>
+				<div data-turnstile-widget aria-hidden="true"></div>
+				<p class="story-privacy">Please don’t include your name, contact details, or other private information. Organizers review every story before it can be quoted. This form uses Cloudflare Turnstile to prevent automated spam. <a href={`${import.meta.env.BASE_URL}privacy/`}>Privacy details</a>.</p>
 				<button class="story-submit" type="submit">Send story</button>
 			</form>
 			<p class="story-status" data-story-status role="status" aria-live="polite"></p>
+			<section class="story-success" data-story-success role="status" aria-live="polite" hidden>
+				<span class="story-success-mark" aria-hidden="true">✓</span>
+				<h3>Story received</h3>
+				<p>Thanks for sharing. Organizers will review it privately. We’ll only quote it without your name if you opted in and the team approves it.</p>
+			</section>
 		</section>
 
 		<section class="results" aria-labelledby="results-heading" data-reveal>
@@ -147,6 +153,23 @@ import Base from "../layouts/Base.astro";
 			submitRiderStory,
 		} from "../lib/api";
 		import { formatDelta, relativeFromUnix } from "../lib/time";
+		import { TURNSTILE_SITE_KEY } from "../lib/turnstile";
+
+		type TurnstileApi = {
+			render: (container: HTMLElement, options: {
+				sitekey: string;
+				action: string;
+				execution: "execute";
+				callback: (token: string) => void;
+				"error-callback": () => void;
+				"expired-callback": () => void;
+			}) => string;
+			execute: (widgetId: string) => void;
+			reset: (widgetId: string) => void;
+		};
+		declare global {
+			interface Window { turnstile?: TurnstileApi }
+		}
 
 		let revealObserver: IntersectionObserver | null = null;
 
@@ -244,12 +267,66 @@ import Base from "../layouts/Base.astro";
 		const storyToggle = document.querySelector<HTMLButtonElement>("[data-story-toggle]");
 		const storyForm = document.querySelector<HTMLFormElement>("[data-story-form]");
 		const storyStatus = document.querySelector<HTMLElement>("[data-story-status]");
+		const storySuccess = document.querySelector<HTMLElement>("[data-story-success]");
 		const storySubmit = storyForm?.querySelector<HTMLButtonElement>("[type='submit']");
+		const turnstileContainer = storyForm?.querySelector<HTMLElement>("[data-turnstile-widget]");
 		const accountLabel = document.querySelector<HTMLElement>("[data-account]");
 		const guestForm = document.querySelector<HTMLFormElement>("[data-guest-form]");
 		const guestSubmit = document.querySelector<HTMLButtonElement>("[data-guest-submit]");
 		const guessButton = document.querySelector<HTMLButtonElement>("[data-guess-submit]");
 		let signedIn = false;
+		let turnstileWidgetId: string | null = null;
+		let pendingTurnstile: { resolve: (token: string) => void; reject: () => void } | null = null;
+
+		function loadTurnstile(): Promise<TurnstileApi> {
+			if (window.turnstile) return Promise.resolve(window.turnstile);
+			return new Promise((resolve, reject) => {
+				const script = document.querySelector<HTMLScriptElement>("[data-turnstile-script]");
+				if (!script) return reject(new Error("The security check could not load. Please try again."));
+				const timeout = window.setTimeout(() => reject(new Error("The security check could not load. Please try again.")), 10_000);
+				script.addEventListener("load", () => {
+					window.clearTimeout(timeout);
+					window.turnstile
+						? resolve(window.turnstile)
+						: reject(new Error("The security check could not load. Please try again."));
+				}, { once: true });
+				script.addEventListener("error", () => {
+					window.clearTimeout(timeout);
+					reject(new Error("The security check could not load. Please try again."));
+				}, { once: true });
+			});
+		}
+
+		async function getStoryTurnstileToken(): Promise<string> {
+			const turnstile = await loadTurnstile();
+			if (!turnstileContainer) throw new Error("The security check could not load. Please try again.");
+			if (!turnstileWidgetId) {
+				turnstileWidgetId = turnstile.render(turnstileContainer, {
+					sitekey: TURNSTILE_SITE_KEY,
+					action: "rider_story",
+					execution: "execute",
+					callback: (token) => pendingTurnstile?.resolve(token),
+					"error-callback": () => pendingTurnstile?.reject(),
+					"expired-callback": () => pendingTurnstile?.reject(),
+				});
+			}
+			return new Promise((resolve, reject) => {
+				const timeout = window.setTimeout(() => {
+					pendingTurnstile = null;
+					turnstile.reset(turnstileWidgetId!);
+					reject(new Error("The security check took too long. Please try again."));
+				}, 30_000);
+				pendingTurnstile = {
+					resolve: (token) => { window.clearTimeout(timeout); pendingTurnstile = null; resolve(token); },
+					reject: () => { window.clearTimeout(timeout); pendingTurnstile = null; reject(new Error("The security check expired. Please try again.")); },
+				};
+				try {
+					turnstile.execute(turnstileWidgetId!);
+				} catch {
+					pendingTurnstile.reject();
+				}
+			});
+		}
 
 		async function refreshAccount() {
 			if (!loginLink || !accountLabel || !logoutButton || !guessButton || !guestForm) return;
@@ -298,7 +375,9 @@ import Base from "../layouts/Base.astro";
 			if (!storyForm) return;
 			const opening = storyForm.hidden;
 			storyForm.hidden = !opening;
+			if (opening && storySuccess) storySuccess.hidden = true;
 			storyToggle.setAttribute("aria-expanded", String(opening));
+			storyToggle.textContent = opening ? "Close story form" : "Share your story";
 			if (storyStatus) storyStatus.textContent = "";
 		});
 
@@ -308,8 +387,10 @@ import Base from "../layouts/Base.astro";
 			const data = new FormData(storyForm);
 			storySubmit.disabled = true;
 			storyStatus.removeAttribute("data-state");
-			storyStatus.textContent = "Sending your story…";
+			storyStatus.textContent = "Checking your submission…";
 			try {
+				const turnstileToken = await getStoryTurnstileToken();
+				storyStatus.textContent = "Sending your story…";
 				await submitRiderStory({
 					story: String(data.get("story") ?? ""),
 					impact: String(data.get("impact") ?? ""),
@@ -317,16 +398,20 @@ import Base from "../layouts/Base.astro";
 					happened_on: String(data.get("happened_on") ?? ""),
 					permission_to_quote: data.get("permission_to_quote") === "on",
 					website: String(data.get("website") ?? ""),
+					turnstile_token: turnstileToken,
 				});
 				storyForm.reset();
 				storyForm.hidden = true;
-				storyToggle?.setAttribute("aria-expanded", "false");
-				if (storyToggle) storyToggle.hidden = true;
-				storyStatus.textContent = "Thanks for sharing. Your story is saved for organizer review.";
-				storyStatus.dataset.state = "success";
+				if (storySuccess) storySuccess.hidden = false;
+				if (storyToggle) {
+					storyToggle.setAttribute("aria-expanded", "false");
+					storyToggle.textContent = "Share another story";
+				}
+				storyStatus.textContent = "";
 			} catch (error) {
 				storyStatus.textContent = error instanceof Error ? error.message : "Could not send your story. Please try again.";
 			} finally {
+				if (turnstileWidgetId && window.turnstile) window.turnstile.reset(turnstileWidgetId);
 				storySubmit.disabled = false;
 			}
 		});

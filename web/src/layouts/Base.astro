@@ -4,11 +4,13 @@ import "../styles/global.css";
 interface Props {
 	title?: string;
 	description?: string;
+	turnstile?: boolean;
 }
 
 const {
 	title = "Bus or Bust",
 	description = "Guess how many VTA trips get canceled today. Closest guess wins; an exact hit earns 100 XP.",
+	turnstile = false,
 } = Astro.props;
 ---
 
@@ -31,6 +33,8 @@ const {
 		<link rel="icon" href={`${import.meta.env.BASE_URL}favicon.svg`} type="image/svg+xml" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		{turnstile && <link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin />}
+		{turnstile && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer data-turnstile-script></script>}
 		<link
 			href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@500;600;700;800&family=Bungee&display=swap"
 			rel="stylesheet"
@@ -38,5 +42,6 @@ const {
 	</head>
 	<body>
 		<slot />
+		<footer class="site-footer"><a href={`${import.meta.env.BASE_URL}privacy/`}>Privacy</a></footer>
 	</body>
 </html>

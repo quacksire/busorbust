@@ -26,7 +26,6 @@
 
 html {
 	min-height: 100%;
-	overflow-x: clip;
 	background-color: var(--stage);
 	-webkit-tap-highlight-color: transparent;
 	-webkit-text-size-adjust: 100%;
@@ -76,6 +75,7 @@ button,
 a,
 [role="button"] {
 	-webkit-touch-callout: none;
+	touch-action: manipulation;
 }
 
 button,
@@ -806,6 +806,104 @@ html.motion-ready [data-reveal].is-visible {
 	font-weight: 800;
 	box-shadow: 0 6px 0 var(--gold-deep);
 	cursor: pointer;
+	transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+
+.action-mock {
+	transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+
+.action-mock:active,
+.story-submit:active:not(:disabled) {
+	transform: translateY(6px);
+	box-shadow: 0 2px 0 var(--gold-deep);
+}
+
+.story-success {
+	max-width: 38rem;
+	margin: 1.5rem auto 0;
+	padding: 1.5rem clamp(1rem, 4vw, 2rem);
+	border: 2px solid var(--gold);
+	border-radius: 1rem;
+	background: color-mix(in srgb, var(--gold) 13%, var(--stage-deep));
+	box-shadow: 0 0 2.5rem rgb(245 197 24 / 18%);
+	animation: story-success-in 500ms var(--ease-out) both;
+}
+
+.story-success[hidden] {
+	display: none;
+}
+
+.story-success-mark {
+	display: grid;
+	place-items: center;
+	width: 3.25rem;
+	height: 3.25rem;
+	margin: 0 auto 0.7rem;
+	border-radius: 50%;
+	background: var(--gold);
+	color: var(--ink);
+	font-size: 1.8rem;
+	font-weight: 800;
+	box-shadow: 0 5px 0 var(--gold-deep);
+}
+
+.story-success h3 {
+	margin: 0;
+	color: var(--gold);
+	font-family: var(--font-display);
+	font-size: 1.15rem;
+	text-transform: uppercase;
+}
+
+.story-success p {
+	margin: 0.55rem auto 0;
+	max-width: 48ch;
+	color: var(--cream);
+}
+
+@keyframes story-success-in {
+	from { opacity: 0; transform: translateY(0.65rem) scale(0.96); }
+	68% { opacity: 1; transform: translateY(-0.1rem) scale(1.01); }
+	to { opacity: 1; transform: none; }
+}
+
+.site-footer {
+	width: min(74rem, 100%);
+	margin: -1.5rem auto 0;
+	padding: 0 1rem max(1.5rem, env(safe-area-inset-bottom, 0px));
+	text-align: center;
+	font-size: 0.9rem;
+}
+
+.privacy-page {
+	max-width: 50rem;
+	min-height: 100svh;
+	padding-block: max(2rem, env(safe-area-inset-top, 0px)) 3rem;
+}
+
+.privacy-page h1,
+.privacy-page h2 {
+	color: var(--gold);
+}
+
+.privacy-page h1 {
+	margin: 1.5rem 0;
+	font-family: var(--font-display);
+	font-size: clamp(2rem, 8vw, 3.5rem);
+}
+
+.privacy-page h2 {
+	margin: 2rem 0 0.5rem;
+}
+
+.privacy-page p {
+	max-width: 68ch;
+	color: var(--cream);
+}
+
+.privacy-back {
+	font-weight: 700;
 }
 
 .story-submit:disabled {
@@ -1091,6 +1189,10 @@ html.motion-ready [data-reveal].is-visible {
 		animation-name: fade-reveal;
 		animation-duration: 180ms;
 		animation-delay: 0ms;
+	}
+
+	.story-success {
+		animation: fade-reveal 180ms ease-out both;
 	}
 
 	html.motion-ready [data-reveal] {

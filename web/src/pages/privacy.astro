@@ -1,0 +1,17 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Privacy | Bus or Bust" description="How Bus or Bust handles game data and rider stories.">
+	<main class="shell privacy-page">
+		<a class="privacy-back" href={import.meta.env.BASE_URL}>← Back to the game</a>
+		<h1>Privacy</h1>
+		<p>Bus or Bust stores the username and guesses you submit so it can show results, award XP, and maintain the leaderboard. Discord sign-in is optional.</p>
+
+		<h2>Rider stories</h2>
+		<p>Stories are stored privately for organizer review. The form does not ask for your name or contact details; please leave those out. A story can only be approved for an anonymous public quote if you opted in.</p>
+
+		<h2>Spam prevention</h2>
+		<p>We use Cloudflare Turnstile to help detect automated story submissions. Turnstile runs when you submit the form. See <a href="https://www.cloudflare.com/turnstile-privacy-policy/" rel="noreferrer">Cloudflare’s Turnstile Privacy Addendum</a> for how Cloudflare processes data for this service.</p>
+	</main>
+</Base>

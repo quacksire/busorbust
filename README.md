@@ -39,6 +39,8 @@ The web app is served at `https://transitrid.ing/busorbust/`; its `PUBLIC_API_UR
 
 The “Share your story” form stores submissions privately in the D1 `rider_stories` table. It collects the story, impact category, and optional route/date; it does not request a name or contact information. Submissions are not public. A submitter must opt in before organizers may quote a story anonymously, and organizers should review it first.
 
+Story submissions run through an invisible Cloudflare Turnstile widget when the form is submitted. The public sitekey is in `web/src/lib/turnstile.ts`; the matching `TURNSTILE_SECRET` is a Cloudflare Worker secret and is verified server-side. The site privacy page links Cloudflare's Turnstile Privacy Addendum.
+
 Use the backend's protected `GET /admin/stories` endpoint to review new submissions. It requires `Authorization: Bearer $ADMIN_TOKEN`; add `?status=all` to include reviewed, approved, and archived stories. Update a story with `POST /admin/stories/status` and JSON such as `{"id": 12, "status": "reviewed"}`. Supported statuses are `new`, `reviewed`, `approved`, and `archived`.
 
 ## Secrets
@@ -53,8 +55,9 @@ For local backend development, provide these values in the ignored root `.dev.va
 - `DISCORD_APPLICATION_ID`
 - `DISCORD_CLIENT_SECRET`
 - `ADMIN_TOKEN`
+- `TURNSTILE_SECRET`
 
-For the deployed backend, add the same bindings as **Worker secrets** in Cloudflare's dashboard under the `busorbust` Worker settings. The backend config declares them with `bindings.secret()`; `cf deploy` deploys code and does not put secret values in this repository. Keep non-sensitive settings such as `WEB_ORIGIN` in Worker configuration.
+For the deployed backend, add the same bindings as **Worker secrets** in Cloudflare under the `busorbust` Worker settings. The backend config declares them with `bindings.secret()`; `cf deploy` deploys code and does not put secret values in this repository. Keep non-sensitive settings such as `WEB_ORIGIN` in Worker configuration.
 
 ## Commands
 

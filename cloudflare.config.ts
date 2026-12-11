@@ -24,6 +24,7 @@ export default defineConfig({
 			DISCORD_APPLICATION_ID: bindings.secret(),
 			DISCORD_CLIENT_SECRET: bindings.secret(),
 			ADMIN_TOKEN: bindings.secret(),
+			TURNSTILE_SECRET: bindings.secret(),
 			WEB_ORIGIN: bindings.text("https://transitrid.ing"),
 			WEB_BASE_URL: bindings.text("https://transitrid.ing/busorbust"),
 		},

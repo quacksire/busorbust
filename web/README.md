@@ -12,6 +12,8 @@ npm run dev
 
 `PUBLIC_API_URL` selects the backend API origin. It is public configuration, not a secret.
 
+The rider story form uses an invisible Cloudflare Turnstile widget on submission. Its public sitekey is in `src/lib/turnstile.ts`; the matching secret belongs only in the backend Worker's `TURNSTILE_SECRET` binding. `/privacy/` links Cloudflare's Turnstile Privacy Addendum.
+
 ## Build and deploy
 
 ```sh
