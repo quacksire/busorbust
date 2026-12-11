@@ -35,6 +35,15 @@ const {
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		{turnstile && <link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin />}
 		{turnstile && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer data-turnstile-script></script>}
+		<script is:inline>
+			try {
+				const session = new URLSearchParams(location.hash.slice(1)).get("discord_session");
+				if (session) {
+					localStorage.setItem("bob_web_session", session);
+					history.replaceState(null, "", `${location.pathname}${location.search}`);
+				}
+			} catch {}
+		</script>
 		<link
 			href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@500;600;700;800&family=Bungee&display=swap"
 			rel="stylesheet"

@@ -26,7 +26,7 @@ export function configuredWebBaseUrl(env: Env): string {
 function corsHeaders(request: Request, env: Env): Headers {
 	const headers = new Headers({
 		"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-		"Access-Control-Allow-Headers": "Content-Type",
+		"Access-Control-Allow-Headers": "Content-Type, Authorization",
 		"Access-Control-Allow-Credentials": "true",
 		"Cache-Control": "no-store",
 		Vary: "Origin",
@@ -132,11 +132,12 @@ function secureCookie(name: string, value: string, maxAge: number): string {
 	return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; Secure; HttpOnly; SameSite=None`;
 }
 
+function stateCookie(value: string): string {
+	return `${STATE_COOKIE}=${encodeURIComponent(value)}; Path=/; Max-Age=${STATE_TTL}; Secure; HttpOnly; SameSite=Lax`;
+}
+
 export async function beginWebAuth(request: Request, env: Env): Promise<Response> {
-	const headers = corsHeaders(request, env);
-	if (!headers.has("Access-Control-Allow-Origin")) {
-		return webAuthJson(request, env, { error: "Origin not allowed." }, 403);
-	}
+	// This endpoint must be a top-level navigation so Safari stores the state cookie first-party.
 	const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
 	const redirectUri = `${new URL(request.url).origin}/oauth/callback`;
 	const authorize = new URL("https://discord.com/oauth2/authorize");
@@ -145,11 +146,13 @@ export async function beginWebAuth(request: Request, env: Env): Promise<Response
 	authorize.searchParams.set("response_type", "code");
 	authorize.searchParams.set("scope", "identify");
 	authorize.searchParams.set("state", state);
-	headers.set("Set-Cookie", secureCookie(STATE_COOKIE, state, STATE_TTL));
-	headers.set("Content-Type", "application/json; charset=utf-8");
-	return new Response(JSON.stringify({ authorize_url: authorize.toString() }), {
-		status: 200,
-		headers,
+	return new Response(null, {
+		status: 302,
+		headers: {
+			Location: authorize.toString(),
+			"Set-Cookie": stateCookie(state),
+			"Cache-Control": "no-store",
+		},
 	});
 }
 
@@ -161,36 +164,41 @@ export async function completeWebAuth(
 	const state = url.searchParams.get("state");
 	const storedState = cookies(request).get(STATE_COOKIE);
 	const clearState = `${STATE_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=None`;
-	const fail = (status = 400) => new Response("Discord sign-in could not be completed.", {
-		status,
-		headers: { "Set-Cookie": clearState, "Cache-Control": "no-store" },
-	});
-	if (!state || !storedState || state !== storedState) return fail();
-	if (url.searchParams.get("iss") && url.searchParams.get("iss") !== "https://discord.com") return fail();
+	const fail = (reason: string, status = 400) => {
+		console.error("Discord web sign-in failed", reason);
+		return new Response("Discord sign-in could not be completed. Return to Bus or Bust and try again.", {
+			status,
+			headers: { "Set-Cookie": clearState, "Cache-Control": "no-store" },
+		});
+	};
+	if (!state || !storedState || state !== storedState) return fail("state_mismatch");
+	if (url.searchParams.get("iss") && url.searchParams.get("iss") !== "https://discord.com") return fail("issuer_mismatch");
 	const code = url.searchParams.get("code");
-	if (!code) return fail();
+	if (!code) return fail("missing_code");
 
 	const token = await exchangeCode(env, code, `${url.origin}/oauth/callback`);
-	if (!token) return fail();
+	if (!token) return fail("token_exchange");
 	const profileResponse = await fetch("https://discord.com/api/v10/users/@me", {
 		headers: { Authorization: `Bearer ${token.access_token}` },
 	});
-	if (!profileResponse.ok) return fail();
+	if (!profileResponse.ok) return fail("profile_request");
 	const profile = (await profileResponse.json()) as {
 		id?: string;
 		username?: string;
 		global_name?: string | null;
 	};
-	if (!profile.id || !profile.username) return fail();
+	if (!profile.id || !profile.username) return fail("profile_missing_fields");
 	const now = Math.floor(Date.now() / 1000);
 	const session = await signedToken(env, {
 		id: profile.id,
 		username: profile.username,
 		global_name: profile.global_name ?? null,
+		provider: "discord",
 		exp: now + SESSION_TTL,
 	});
 	const headers = new Headers({
-		Location: configuredWebBaseUrl(env),
+		// Keep the session out of the request URL; the app consumes this fragment before rendering.
+		Location: `${configuredWebBaseUrl(env).replace(/\/+$/, "")}/#discord_session=${encodeURIComponent(session)}`,
 		"Cache-Control": "no-store",
 	});
 	headers.append("Set-Cookie", clearState);
@@ -202,20 +210,27 @@ export async function completeWebAuth(
 }
 
 export async function currentWebUser(request: Request, env: Env): Promise<WebUser | null> {
-	const session = cookies(request).get(SESSION_COOKIE);
-	if (session) {
+	const authorization = request.headers.get("Authorization") ?? "";
+	const bearerSession = authorization.startsWith("Bearer ")
+		? authorization.slice("Bearer ".length)
+		: null;
+	const sessions = [bearerSession, cookies(request).get(SESSION_COOKIE)].filter(
+		(value): value is string => Boolean(value),
+	);
+	for (const session of sessions) {
 		const payload = await verifyToken(env, session);
 		if (
 			payload &&
 			typeof payload.id === "string" &&
 			typeof payload.username === "string" &&
-			(typeof payload.global_name === "string" || payload.global_name === null)
+			(typeof payload.global_name === "string" || payload.global_name === null) &&
+			(payload.provider === undefined || payload.provider === "discord" || payload.provider === "guest")
 		) {
 			return {
 				id: payload.id,
 				username: payload.username,
 				global_name: payload.global_name,
-				provider: "discord",
+				provider: payload.provider === "guest" ? "guest" : "discord",
 			};
 		}
 	}
@@ -258,7 +273,14 @@ export async function handleGuestLogin(request: Request, env: Env): Promise<Resp
 	}
 	const id = `guest_${crypto.randomUUID()}`;
 	await upsertPlayerDisplayName(env.HISTORY, id, name);
-	const response = webAuthJson(request, env, { ok: true, id, name, provider: "guest" });
+	const session = await signedToken(env, {
+		id,
+		username: name,
+		global_name: null,
+		provider: "guest",
+		exp: Math.floor(Date.now() / 1000) + GUEST_TTL,
+	});
+	const response = webAuthJson(request, env, { ok: true, id, name, provider: "guest", session_token: session });
 	response.headers.set("Set-Cookie", secureCookie(GUEST_COOKIE, id, GUEST_TTL));
 	return response;
 }

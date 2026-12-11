@@ -14,6 +14,7 @@ This repository contains the Bus or Bust daily VTA cancellation guessing game. T
 - `src/time.ts` and `src/constants.ts` — Pacific-time service-day boundaries, game phases, cron schedules, XP, and retention windows.
 - `src/db.ts` — D1 queries and writes for guesses, players, guild settings, daily totals, and leaderboards.
 - `src/discord/` — Discord API, commands, embeds, OAuth, and linked-role integration.
+- Discord web sign-in starts as a top-level navigation to the API Worker so Safari can retain the OAuth state cookie. The callback hands a signed session to the web app in a URL fragment; the app stores it locally and sends it as a bearer token to the Worker API, which remains on `busorbust.quacksire.workers.dev`.
 - `migrations/` — ordered D1 schema migrations. Add a new migration for schema changes; do not rewrite an applied migration.
 - `web/src/pages/` — Astro pages; `web/src/lib/api.ts` calls the backend at `busorbust.quacksire.workers.dev`; `web/src/styles/global.css` holds the web presentation. The site is hosted at `https://transitrid.ing/busorbust/`.
 - `cloudflare.config.ts` and `web/cloudflare.config.ts` — backend and web Worker configuration.

@@ -144,7 +144,7 @@ import Base from "../layouts/Base.astro";
 			fetchDay,
 			fetchDays,
 			fetchGlobalLeaderboard,
-			fetchDiscordAuthUrl,
+			discordAuthStartUrl,
 			fetchLive,
 			fetchWebUser,
 			signOutOfWeb,
@@ -341,12 +341,8 @@ import Base from "../layouts/Base.astro";
 				logoutButton.hidden = !signedIn;
 				guessButton.disabled = !signedIn;
 				if (!signedIn) {
-					try {
-						loginLink.href = await fetchDiscordAuthUrl();
-						loginLink.removeAttribute("aria-disabled");
-					} catch {
-						loginLink.setAttribute("aria-disabled", "true");
-					}
+					loginLink.href = discordAuthStartUrl();
+					loginLink.removeAttribute("aria-disabled");
 				}
 			} catch {
 				accountLabel.textContent = "Could not check your player session.";

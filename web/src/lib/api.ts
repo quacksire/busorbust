@@ -1,6 +1,27 @@
 const API =
 	import.meta.env.PUBLIC_API_URL?.replace(/\/$/, "") ||
 	"https://busorbust.quacksire.workers.dev";
+const SESSION_TOKEN_KEY = "bob_web_session";
+
+function sessionHeaders(headers?: HeadersInit): Headers {
+	const output = new Headers(headers);
+	try {
+		const token = localStorage.getItem(SESSION_TOKEN_KEY);
+		if (token) output.set("Authorization", `Bearer ${token}`);
+	} catch {
+		// The HttpOnly cookie remains available where browser storage is disabled.
+	}
+	return output;
+}
+
+function storeSessionToken(token: unknown): void {
+	if (typeof token !== "string" || !token) return;
+	try {
+		localStorage.setItem(SESSION_TOKEN_KEY, token);
+	} catch {
+		// The login response also sets an HttpOnly session cookie as a fallback.
+	}
+}
 
 export type LivePayload = {
 	agency: string;
@@ -79,16 +100,19 @@ export type WebUser = {
 	provider: "discord" | "guest";
 };
 
-export async function fetchDiscordAuthUrl(): Promise<string> {
-	const res = await fetch(`${API}/api/auth/start`, { credentials: "include" });
-	if (!res.ok) throw new Error(`Discord sign-in unavailable (${res.status}).`);
-	const data = (await res.json()) as { authorize_url: string };
-	return data.authorize_url;
+export function discordAuthStartUrl(): string {
+	return `${API}/api/auth/start`;
 }
 
 export async function fetchWebUser(): Promise<WebUser | null> {
-	const res = await fetch(`${API}/api/auth/me`, { credentials: "include" });
-	if (res.status === 401) return null;
+	const res = await fetch(`${API}/api/auth/me`, {
+		headers: sessionHeaders(),
+		credentials: "include",
+	});
+	if (res.status === 401) {
+		try { localStorage.removeItem(SESSION_TOKEN_KEY); } catch {}
+		return null;
+	}
 	if (!res.ok) throw new Error(`Could not check sign-in (${res.status}).`);
 	return res.json();
 }
@@ -104,20 +128,24 @@ export async function startGuestSession(username: string): Promise<void> {
 		const body = (await res.json().catch(() => ({}))) as { error?: string };
 		throw new Error(body.error || `Could not start guest play (${res.status}).`);
 	}
+	const body = (await res.json()) as { session_token?: unknown };
+	storeSessionToken(body.session_token);
 }
 
 export async function signOutOfWeb(): Promise<void> {
 	const res = await fetch(`${API}/api/auth/logout`, {
 		method: "POST",
+		headers: sessionHeaders(),
 		credentials: "include",
 	});
 	if (!res.ok) throw new Error(`Could not sign out (${res.status}).`);
+	try { localStorage.removeItem(SESSION_TOKEN_KEY); } catch {}
 }
 
 export async function submitGuess(guess: number): Promise<void> {
 	const res = await fetch(`${API}/api/guess`, {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
+		headers: sessionHeaders({ "Content-Type": "application/json" }),
 		credentials: "include",
 		body: JSON.stringify({ guess }),
 	});
