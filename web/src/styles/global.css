@@ -869,11 +869,16 @@ html.motion-ready [data-reveal].is-visible {
 }
 
 .site-footer {
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.9rem;
 	width: min(74rem, 100%);
 	margin: -1.5rem auto 0;
 	padding: 0 1rem max(1.5rem, env(safe-area-inset-bottom, 0px));
 	text-align: center;
-	font-size: 0.9rem;
+	font-size: 0.78rem;
+	color: var(--mute);
 }
 
 .privacy-page {

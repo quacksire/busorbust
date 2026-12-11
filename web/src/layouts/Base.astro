@@ -42,6 +42,9 @@ const {
 	</head>
 	<body>
 		<slot />
-		<footer class="site-footer"><a href={`${import.meta.env.BASE_URL}privacy/`}>Privacy</a></footer>
+		<footer class="site-footer">
+			<span>Transit data provided by <a href="https://511.org/">511.org</a></span>
+			<a href={`${import.meta.env.BASE_URL}privacy/`}>Privacy</a>
+		</footer>
 	</body>
 </html>
